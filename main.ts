@@ -30,24 +30,21 @@ let rs=(c,r)=>'@ABCDEFGHIJKLMNOP'[c]+r
 let A=(a,m)=>{
   let s=0,n=0,i=1/0,x=-1/0
   for(let v of a){
-    if(I(v))for(let y=v[3];y>=v[1];y--){let w=G(rs(v[0],y));if(typeof w=='number'){s+=w;n++;i=w<i?w:i;x=w>x?w:x}}
+    if(I(v))for(let y=v[3];y>=v[1];y--)for(let z=v[2];z>=v[0];z--){
+      let r=rs(z,y)
+      if(m==4){try{let w=G(r);if(typeof w=='number')n++}catch(e){U.has(r)&&T(e)}}
+      else{let w=G(r);if(typeof w=='number'){s+=w;n++;i=w<i?w:i;x=w>x?w:x}}
+    }
+    else if(m==4){if(v!=K){try{N(v);n++}catch(e){}}}
     else{let w=N(v);s+=w;n++;i=w<i?w:i;x=w>x?w:x}
   }
-  return m==0?(isFinite(s)?s:T('#NUM!')):m==1?n?s/n:T('#DIV/0!'):m==2?n?i:0:n?x:0
-}
-let H=a=>{
-  let c=0
-  for(let x of a){
-    if(I(x))for(let y=x[3];y>=x[1];y--)for(let z=x[2];z>=x[0];z--){let r=rs(z,y);try{let v=G(r);if(typeof v=='number')c++}catch(e){U.has(r)&&T(e)}}
-    else if(x!=K){try{N(x);c++}catch(e){}}
-  }
-  return c
+  return m==4?n:m==0?(isFinite(s)?s:T('#NUM!')):m==1?n?s/n:T('#DIV/0!'):m==2?n?i:0:n?x:0
 }
 let L=(v,c,a,b,t)=>{
   let i=-1
   for(let y=a;y<=b;y++){
     let d=C(v,G(rs(c,y)))
-    if(t==0){if(!d)return y-a}
+    if(!t){if(!d)return y-a}
     else{if(d<0)break;i=y-a}
   }
   return i
@@ -59,7 +56,7 @@ SUM:(...a)=>A(a,0),
 AVERAGE:(...a)=>A(a,1),
 MIN:(...a)=>A(a,2),
 MAX:(...a)=>A(a,3),
-COUNT:(...a)=>H(a),
+COUNT:(...a)=>A(a,4),
 CONCAT:(...a)=>{let s='';for(let x of a){if(I(x))for(let y=x[1];y<=x[3];y++)s+=S(G(rs(x[0],y)));else s+=S(x)}return s},
 LEFT:(t,n)=>S(t).slice(0,n??1),
 RIGHT:(t,n)=>{t=S(t);return t.slice(Math.max(0,t.length-(n??1)))},
