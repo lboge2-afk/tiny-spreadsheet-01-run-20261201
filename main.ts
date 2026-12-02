@@ -27,76 +27,70 @@ let G=r=>{
   try{return M[r]=Y(c.slice(1))}finally{U.delete(r)}
 }
 let I=Array.isArray
-let A=a=>{
-  let n=[]
-  for(let x of a)
-    if(I(x))for(let i=x.length;--i;){let v=G(x[i]);if(typeof v=='number')n.push(v)}
-    else n.push(N(x))
-  return n.reverse()
+let rs=(c,r)=>'@ABCDEFGHIJKLMNOP'[c]+r
+let A=(a,m)=>{
+  let s=0,n=0,i=1/0,x=-1/0
+  for(let v of a){
+    if(I(v))for(let y=v[3];y>=v[1];y--)for(let z=v[2];z>=v[0];z--){let w=G(rs(z,y));if(typeof w=='number'){s+=w;n++;if(w<i)i=w;if(w>x)x=w}}
+    else{let w=N(v);s+=w;n++;if(w<i)i=w;if(w>x)x=w}
+  }
+  return m==0?(isFinite(s)?s:T('#NUM!')):m==1?n?s/n:T('#DIV/0!'):m==2?n?i:0:n?x:0
 }
 let H=a=>{
   let c=0
   for(let x of a){
-    if(I(x))for(let i=x.length;--i;){try{let v=G(x[i]);if(typeof v=='number')c++}catch(e){U.has(x[i])&&T(e)}}
+    if(I(x))for(let y=x[3];y>=x[1];y--)for(let z=x[2];z>=x[0];z--){let r=rs(z,y);try{let v=G(r);if(typeof v=='number')c++}catch(e){U.has(r)&&T(e)}}
     else if(x!=K){try{N(x);c++}catch(e){}}
   }
   return c
 }
-let L=(v,c,t,s)=>{
+let L=(v,c,a,b,t)=>{
   let i=-1
-  for(let j=0;j<c.length;j+=s){
-    let x
-    try{x=G(c[j])}catch(e){continue}
-    if(x==K||typeof x!=typeof v)continue
-    let d=C(v,x)
-    if(t==0){if(!d)return j}
-    else{if(d<0)break;i=j}
+  for(let y=a;y<=b;y++){
+    let d=C(v,G(rs(c,y)))
+    if(t==0){if(!d)return y-a}
+    else{if(d<0)break;i=y-a}
   }
   return i
 }
 let EP=Date.UTC(1899,11,30)
 let J=s=>new Date(EP+Math.floor(N(s))*864e5)
 let F={
-SUM:(...a)=>{let s=A(a).reduce((p,v)=>p+v,0);return isFinite(s)?s:T('#NUM!')},
-AVERAGE:(...a)=>{let n=A(a),s=n.reduce((p,v)=>p+v,0);return n.length?s/n.length:T('#DIV/0!')},
-MIN:(...a)=>{let n=A(a);return n.length?Math.min(...n):0},
-MAX:(...a)=>{let n=A(a);return n.length?Math.max(...n):0},
+SUM:(...a)=>A(a,0),
+AVERAGE:(...a)=>A(a,1),
+MIN:(...a)=>A(a,2),
+MAX:(...a)=>A(a,3),
 COUNT:(...a)=>H(a),
-CONCAT:(...a)=>{let s='';for(let x of a){if(I(x))for(let r of x.slice(1))s+=S(G(r));else s+=S(x)}return s},
-LEFT:(t,n)=>{t=S(t);n=n==null?1:N(n);return t.slice(0,n)},
-RIGHT:(t,n)=>{t=S(t);n=n==null?1:N(n);return t.slice(Math.max(0,t.length-n))},
+CONCAT:(...a)=>{let s='';for(let x of a){if(I(x))for(let y=x[1];y<=x[3];y++)for(let z=x[0];z<=x[2];z++)s+=S(G(rs(z,y)));else s+=S(x)}return s},
+LEFT:(t,n)=>S(t).slice(0,n??1),
+RIGHT:(t,n)=>{t=S(t);return t.slice(Math.max(0,t.length-(n??1)))},
 LEN:t=>S(t).length,
-DATE:(y,m,d)=>{y=N(y);m=N(m);d=N(d);if(y<1900)T('#NUM!');return Math.floor((Date.UTC(y,m-1,d)-EP)/864e5)},
+DATE:(y,m,d)=>{if(y<1900)T('#NUM!');return Math.floor((Date.UTC(y,m-1,d)-EP)/864e5)},
 YEAR:s=>J(s).getUTCFullYear(),
 MONTH:s=>J(s).getUTCMonth()+1,
 DAY:s=>J(s).getUTCDate(),
 VLOOKUP:(v,t,c,q)=>{
   if(v==K)T('#N/A')
   if(!I(t))T('#VALUE!')
-  c=N(c)
-  let w=t[0]
-  if(c>w)T('#REF!')
-  let r=L(v,t.slice(1),q==null?1:B(q)?1:0,w)
+  if(c>t[2]-t[0]+1)T('#REF!')
+  let r=L(v,t[0],t[1],t[3],q==null?1:q?1:0)
   if(r<0)T('#N/A')
-  return G(t[1+r+c-1])
+  return G(rs(t[0]+c-1,t[1]+r))
 },
 INDEX:(r,n,c)=>{
   if(!I(r))T('#VALUE!')
-  let w=r[0],h=(r.length-1)/w
-  n=N(n)
+  let w=r[2]-r[0]+1,h=r[3]-r[1]+1
   if(c==null){if(h==1&&w>1){c=n;n=1}else c=1}
-  else c=N(c)
   if(n<1||c<1)T('#VALUE!')
   if(n>h||c>w)T('#REF!')
-  return G(r[1+(n-1)*w+c-1])
+  return G(rs(r[0]+c-1,r[1]+n-1))
 },
 MATCH:(v,r,t)=>{
   if(v==K)T('#N/A')
   if(!I(r))T('#VALUE!')
-  t=t==null?1:N(t)
-  let w=r[0],h=(r.length-1)/w
+  let w=r[2]-r[0]+1,h=r[3]-r[1]+1
   if(h>1&&w>1)T('#N/A')
-  let i=L(v,r.slice(1),t,1)
+  let i=L(v,r[0],r[1],r[3],t??1)
   if(i<0)T('#N/A')
   return i+1
 }
@@ -106,9 +100,7 @@ let O=o=>o=='^'?5:'*/'.includes(o)?4:'+-'.includes(o)?3:o=='&'?2:'=<>'.includes(
 let R=t=>{
   let m=t.replace(/\$/g,'').match(/([A-Z]+)(\d+):([A-Z]+)(\d+)/)
   let a=m[1].charCodeAt(0)-64,b=+m[2],c=m[3].charCodeAt(0)-64,d=+m[4]
-  let p=Math.min(a,c),q=Math.max(a,c),r=Math.min(b,d),s=Math.max(b,d),w=q-p+1,o='['+w
-  for(let y=r;y<=s;y++)for(let x=p;x<=q;x++)o+=`,'${String.fromCharCode(64+x)}${y}'`
-  return o+']'
+  return'['+Math.min(a,c)+','+Math.min(b,d)+','+Math.max(a,c)+','+Math.max(b,d)+']'
 }
 let TK=[],p=0
 function E(m){
