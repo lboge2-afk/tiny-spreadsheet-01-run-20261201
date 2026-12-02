@@ -1,38 +1,25 @@
-import * as fs from 'node:fs';
-const I = process.env.MAKEFUN_INPUT_DIR || '/input';
-const OD = process.env.MAKEFUN_OUTPUT_DIR || '/output';
-const E = Date.UTC(1899, 11, 30);
-const B = Symbol('b');
-const Rg = (a, b, c, d) => ({ g: 1, a, b, c, d });
-const iR = (v) => v && typeof v === 'object' && v.g === 1;
-const rs = (c, r) => String.fromCharCode(64 + c) + r;
+import fs from 'node:fs';
+const { MAKEFUN_INPUT_DIR: I = '/input', MAKEFUN_OUTPUT_DIR: OD = '/output' } = process.env;
+const B = {};
+const A = Array.isArray;
+const rs = (c, r) => '@ABCDEFGHIJKLMNOP'[c] + r;
 const ty = (v) => typeof v === 'number' ? 0 : typeof v === 'string' ? 1 : 2;
 function N(v) {
-  if (typeof v === 'number') return v;
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  if (v === B) return 0;
-  if (iR(v)) throw '#VALUE!';
-  let s = v.trim(), p = false;
-  if (s.endsWith('%')) { p = true; s = s.slice(0, -1); }
-  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(s)) throw '#VALUE!';
-  const n = parseFloat(s);
+  if (typeof v !== 'string') return v === B ? 0 : +v;
+  let s = v.trim();
+  const p = s.endsWith('%');
+  if (p) s = s.slice(0, -1);
+  const n = +s;
+  if (!s || n !== n) throw '#VALUE!';
   return p ? n / 100 : n;
 }
 function S(v) {
-  if (typeof v === 'string') return v;
-  if (v === B) return '';
-  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
-  if (iR(v)) throw '#VALUE!';
-  return String(Number(v.toPrecision(15)));
+  return typeof v === 'string' ? v : v === B ? '' : typeof v === 'boolean' ? ['FALSE','TRUE'][+v] : '' + +v.toPrecision(15);
 }
 function T(v) {
-  if (typeof v === 'boolean') return v;
-  if (typeof v === 'number') return v !== 0;
-  if (v === B) return false;
-  if (iR(v)) throw '#VALUE!';
+  if (typeof v !== 'string') return v === B ? false : !!v;
   const l = v.toLowerCase();
-  if (l === 'true') return true;
-  if (l === 'false') return false;
+  if (l === 'true' || l === 'false') return l === 'true';
   throw '#VALUE!';
 }
 const bA = (v) => typeof v === 'number' ? 0 : typeof v === 'string' ? '' : false;
@@ -40,416 +27,223 @@ let C, M, Y;
 function V(ref) {
   const c = C.get(ref);
   if (!c) return B;
-  if (c.v !== undefined) return c.v;
-  const m = M.get(ref);
-  if (m) { if (m.e !== undefined) throw m.e; return m.v; }
+  if (typeof c !== 'string') return c.v;
+  if (M.has(ref)) return M.get(ref);
   if (Y.has(ref)) throw '#CIRC!';
   Y.add(ref);
-  try { const v = ev(c.a); M.set(ref, { v }); return v; }
-  catch (e) { M.set(ref, { e }); throw e; }
+  try { const v = eval(c); M.set(ref, v); return v; }
   finally { Y.delete(ref); }
 }
-const nR = (a) => ({ a: Math.min(a.a, a.c), b: Math.min(a.b, a.d), c: Math.max(a.a, a.c), d: Math.max(a.b, a.d) });
 function rR(a) {
-  const n = nR(a), o = [];
-  for (let r = n.b; r <= n.d; r++) for (let c = n.a; c <= n.c; c++) o.push(rs(c, r));
+  const o = [];
+  for (let r = a[1]; r <= a[3]; r++) for (let c = a[0]; c <= a[2]; c++) o.push(rs(c, r));
   return o;
-}
-const cR = (a) => a.t === 'r' ? [rs(a.c, a.r)] : rR(a);
-function tI(t) {
-  if (t.t === 'r') return { a: t.c, b: t.r, c: t.c, d: t.r };
-  return nR(t);
 }
 function K(s) {
   const t = [];
-  const re = /\s*(\d+(?:\.\d*)?|\.\d+|"(?:[^"]|"")*"|\$?[A-Za-z]\$?\d+|[A-Za-z]+|<>|<=|>=|[=<>+\-*/^%(),:&])/g;
+  const re = /\s*([\d.]+|"[^"]*"|\$?([A-Za-z])\$?(\d+)|[A-Za-z]+|[<>=]+|[+\-*/^%(),:&])/g;
   let m;
   while ((m = re.exec(s)) !== null) {
     const w = m[1];
-    if (/^\d/.test(w) || w[0] === '.') t.push({ t: 'n', v: parseFloat(w) });
-    else if (w[0] === '"') t.push({ t: 's', v: w.slice(1, -1).replace(/""/g, '"') });
-    else if (/^[A-Za-z]/.test(w) || w[0] === '$') {
-      const r = w.match(/^\$?([A-Za-z])\$?(\d+)$/);
-      if (r) t.push({ t: 'r', c: r[1].toUpperCase().charCodeAt(0) - 64, r: parseInt(r[2], 10) });
-      else {
-        const up = w.toUpperCase();
-        if (up === 'TRUE') t.push({ t: 'b', v: true });
-        else if (up === 'FALSE') t.push({ t: 'b', v: false });
-        else t.push({ t: 'w', v: up });
-      }
-    } else t.push({ t: 'o', v: w });
+    if (m[2]) t.push({ t: 2, c: m[2].charCodeAt(0) & 31, r: +m[3] });
+    else if (/^\d/.test(w)) t.push({ t: 0, v: parseFloat(w) });
+    else if (w[0] === '"') t.push({ t: 1, v: w.slice(1, -1) });
+    else if (/^[A-Z]/i.test(w)) {
+      const up = w.toUpperCase();
+      t.push(up === 'TRUE' || up === 'FALSE' ? { t: 5, v: up === 'TRUE' } : { t: 4, v: up });
+    } else t.push({ t: 3, v: w });
   }
-  t.push({ t: 'e' });
+  t.push({ t: 6 });
   return t;
 }
 function P(t) {
   let p = 0;
   const k = () => t[p], n = () => t[p++];
-  const E = () => Q();
-  function Q() {
-    let l = A();
-    while (k().t === 'o' && ['=', '<>', '<', '>', '<=', '>='].includes(k().v)) { const o = n().v, r = A(); l = { t: 'b', o, l, r }; }
-    return l;
-  }
-  function A() {
-    let l = D();
-    while (k().t === 'o' && k().v === '&') { n(); const r = D(); l = { t: 'b', o: '&', l, r }; }
-    return l;
-  }
-  function D() {
+  const is = (v) => k().t === 3 && k().v === v;
+  const prec = (op) => [1, 1, 1, 2, 3, 3, 4, 4, 5]['=<>&+-*/^'.indexOf(op[0])];
+  const mk = (v, l, r) => {
+    if (v === '&') return `S(${l})+S(${r})`;
+    if (v === '^') return '(()=>{const a=N(' + l + '),b=N(' + r + ');if(a===0){if(b===0)throw "#NUM!";if(b<0)throw "#DIV/0!";}if(a<0&&b%1!==0)throw "#NUM!";return Math.pow(a,b);})()';
+    if (v === '/') return '(()=>{const a=N(' + l + '),b=N(' + r + ');if(b===0)throw "#DIV/0!";return a/b;})()';
+    if (v === '+' || v === '-' || v === '*') return `N(${l})${v}N(${r})`;
+    return `q("${v === '=' ? '===' : v === '<>' ? '!==' : v}",${l},${r})`;
+  };
+  function E(m) {
     let l = U();
-    while (k().t === 'o' && (k().v === '+' || k().v === '-')) { const o = n().v, r = U(); l = { t: 'b', o, l, r }; }
+    for (;;) {
+      const z = k();
+      const pr = z.v ? prec(z.v) : 0;
+      if (!pr || pr < m) break;
+      n();
+      const r = E(pr + 1);
+      l = mk(z.v, l, r);
+    }
     return l;
   }
   function U() {
-    let l = W();
-    while (k().t === 'o' && (k().v === '*' || k().v === '/')) { const o = n().v, r = W(); l = { t: 'b', o, l, r }; }
-    return l;
-  }
-  function W() {
-    let l = G();
-    while (k().t === 'o' && k().v === '^') { n(); const r = G(); l = { t: 'b', o: '^', l, r }; }
-    return l;
-  }
-  function G() {
-    if (k().t === 'o' && k().v === '-') { n(); return { t: 'u', o: '-', x: G() }; }
-    if (k().t === 'o' && k().v === '+') { n(); return { t: 'u', o: '+', x: G() }; }
-    return H();
-  }
-  function H() {
+    if (is('-')) { n(); return `-N(${U()})`; }
     let x = F();
-    while (k().t === 'o' && k().v === '%') { n(); x = { t: 'p', x }; }
+    while (is('%')) { n(); x = `N(${x})/100`; }
     return x;
   }
   function F() {
     const z = n();
-    if (z.t === 'n') return { t: 'n', v: z.v };
-    if (z.t === 's') return { t: 's', v: z.v };
-    if (z.t === 'b') return { t: 'l', v: z.v };
-    if (z.t === 'r') {
-      if (k().t === 'o' && k().v === ':') {
+    if (z.t === 0 || z.t === 5) return '' + z.v;
+    if (z.t === 1) return `"${z.v}"`;
+    if (z.t === 2) {
+      if (is(':')) {
         n();
         const z2 = n();
-        if (z2.t !== 'r') return { t: 'w', v: '' };
-        return { t: 'g', a: z.c, b: z.r, c: z2.c, d: z2.r };
+        return `[${z.c},${z.r},${z2.c},${z2.r}]`;
       }
-      return { t: 'r', c: z.c, r: z.r };
+      return `V("${rs(z.c, z.r)}")`;
     }
-    if (z.t === 'w') {
-      if (k().t === 'o' && k().v === '(') {
+    if (z.t === 4) {
+      if (is('(')) {
         n();
         const a = [];
-        if (!(k().t === 'o' && k().v === ')')) {
-          a.push(E());
-          while (k().t === 'o' && k().v === ',') { n(); a.push(E()); }
-        }
-        if (k().t === 'o' && k().v === ')') n();
-        return { t: 'c', n: z.v, a };
+        while (!is(')')) { a.push(E()); if (!is(',')) break; n(); }
+        n();
+        if (z.v === 'IF') return `(T(${a[0]})?(${a[1]}):(${a[2] || 'false'}))`;
+        return `Cl("${z.v}",[${a.join(',')}])`;
       }
-      return { t: 'w', v: z.v };
+      return 'X()';
     }
-    if (z.t === 'o' && z.v === '(') {
+    if (z.v === '(') {
       const x = E();
-      if (k().t === 'o' && k().v === ')') n();
-      return x;
+      n();
+      return '(' + x + ')';
     }
-    return { t: 'w', v: '' };
+    return 'X()';
   }
-  return E();
+  return E(1);
 }
-function ev(n) {
-  switch (n.t) {
-    case 'n': return n.v;
-    case 's': return n.v;
-    case 'l': return n.v;
-    case 'w': throw '#NAME?';
-    case 'r': return V(rs(n.c, n.r));
-    case 'g': return Rg(n.a, n.b, n.c, n.d);
-    case 'p': return N(ev(n.x)) / 100;
-    case 'u': { const v = ev(n.x); return n.o === '-' ? -N(v) : v; }
-    case 'b': {
-      const l = ev(n.l);
-      if (iR(l)) throw '#VALUE!';
-      const r = ev(n.r);
-      if (iR(r)) throw '#VALUE!';
-      return O(n.o, l, r);
-    }
-    case 'c': return F(n);
-  }
-  throw '#NAME?';
-}
-function O(op, l, r) {
-  if (op === '&') return S(l) + S(r);
-  if (op === '=' || op === '<>' || op === '<' || op === '>' || op === '<=' || op === '>=') return q(op, l, r);
-  const a = N(l), b = N(r);
-  let s;
-  if (op === '+') s = a + b;
-  else if (op === '-') s = a - b;
-  else if (op === '*') s = a * b;
-  else if (op === '/') {
-    if (b === 0) throw '#DIV/0!';
-    s = a / b;
-  } else {
-    if (a === 0 && b === 0) throw '#NUM!';
-    if (a === 0 && b < 0) throw '#DIV/0!';
-    if (a < 0 && !Number.isInteger(b)) throw '#NUM!';
-    s = Math.pow(a, b);
-  }
-  if (!isFinite(s)) throw '#NUM!';
-  return s;
-}
+const X = () => { throw '#NAME?'; };
 function q(op, l, r) {
-  if (l === B && r === B) return op === '=' || op === '<=' || op === '>=';
   if (l === B) l = bA(r);
-  else if (r === B) r = bA(l);
+  if (r === B) r = bA(l);
   const a = ty(l), b = ty(r);
   const c = a !== b ? (a < b ? -1 : 1) : k(l, r);
-  if (op === '=') return c === 0;
-  if (op === '<>') return c !== 0;
-  if (op === '<') return c < 0;
-  if (op === '>') return c > 0;
-  if (op === '<=') return c <= 0;
-  return c >= 0;
+  return eval('c' + op + '0');
 }
 function k(a, b) {
-  if (typeof a === 'number') return a < b ? -1 : a > b ? 1 : 0;
-  if (typeof a === 'string') { const x = a.toLowerCase(), y = b.toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; }
-  return (a ? 1 : 0) - (b ? 1 : 0);
+  if (typeof a === 'string') a = a.toLowerCase(), b = b.toLowerCase();
+  else if (typeof a === 'boolean') a = +a, b = +b;
+  return (a > b) - (a < b);
 }
-function F(n) {
-  const a = n.a;
-  switch (n.n) {
-    case 'IF': return j(a);
-    case 'SUM': return g('SUM', a);
-    case 'AVERAGE': return g('AVERAGE', a);
-    case 'MIN': return g('MIN', a);
-    case 'MAX': return g('MAX', a);
-    case 'COUNT': return h(a);
-    case 'VLOOKUP': return u(a);
-    case 'INDEX': return x(a);
-    case 'MATCH': return m(a);
-    case 'CONCAT': return w(a);
-    case 'LEFT': return z('LEFT', a);
-    case 'RIGHT': return z('RIGHT', a);
-    case 'LEN': return L(a);
-    case 'DATE': return d(a);
-    case 'YEAR': return Y2('YEAR', a);
-    case 'MONTH': return Y2('MONTH', a);
-    case 'DAY': return Y2('DAY', a);
-    default: throw '#NAME?';
-  }
-}
-function j(a) {
-  if (a.length < 2 || a.length > 3) throw '#VALUE!';
-  if (T(ev(a[0]))) return ev(a[1]);
-  return a.length === 3 ? ev(a[2]) : false;
-}
+const F = {
+  SUM: g, AVERAGE: g, MIN: g, MAX: g,
+  COUNT: h, VLOOKUP: u, INDEX: x, MATCH: m, CONCAT: w,
+  LEFT: z, RIGHT: z, LEN: (n, a) => S(a[0]).length, DATE: d,
+  YEAR: Y2, MONTH: Y2, DAY: Y2,
+};
+const Cl = (n, a) => (F[n] || X)(n, a);
 function g(name, a) {
-  if (a.length < 1) throw '#VALUE!';
-  const ns = A(a);
-  if (name === 'SUM') { let s = 0; for (const x of ns) { s += x; if (!isFinite(s)) throw '#NUM!'; } return s; }
-  if (name === 'AVERAGE') {
-    if (!ns.length) throw '#DIV/0!';
-    let s = 0; for (const x of ns) { s += x; if (!isFinite(s)) throw '#NUM!'; }
-    return s / ns.length;
-  }
-  if (name === 'MIN') return ns.length ? Math.min(...ns) : 0;
-  return ns.length ? Math.max(...ns) : 0;
-}
-function A(a) {
-  const ns = [];
+  let s = 0, n = 0, mn = Infinity, mx = -Infinity;
+  const add = (v) => { if (typeof v !== 'number') return; s += v; n++; if (v < mn) mn = v; if (v > mx) mx = v; };
   for (const x of a) {
-    if (x.t === 'r') {
-      const v = V(rs(x.c, x.r));
-      if (typeof v === 'number') ns.push(v);
-    } else if (x.t === 'g') {
-      const ch = [];
-      for (const ref of rR(x).slice().reverse()) {
-        const v = V(ref);
-        if (typeof v === 'number') ch.push(v);
-      }
-      ch.reverse();
-      ns.push(...ch);
-    } else ns.push(N(ev(x)));
+    if (A(x)) { for (const ref of rR(x).reverse()) add(V(ref)); }
+    else add(N(x));
   }
-  return ns;
+  if (name === 'SUM') return s;
+  if (name === 'AVERAGE') { if (!n) throw '#DIV/0!'; return s / n; }
+  return n ? (name === 'MIN' ? mn : mx) : 0;
 }
-function h(a) {
-  if (a.length < 1) throw '#VALUE!';
+function h(n, a) {
   let c = 0;
   for (const x of a) {
-    if (x.t === 'r' || x.t === 'g') {
-      for (const ref of cR(x)) {
+    if (A(x)) {
+      for (const ref of rR(x)) {
         let v;
         try { v = V(ref); } catch (e) { if (e === '#CIRC!' && Y.has(ref)) throw e; continue; }
         if (typeof v === 'number') c++;
       }
-    } else {
-      let v;
-      try { v = ev(x); } catch (e) { continue; }
-      if (iR(v)) throw '#VALUE!';
-      if (typeof v === 'number' || typeof v === 'boolean') c++;
-      else if (typeof v === 'string') { try { N(v); c++; } catch (e) { /* no */ } }
-    }
+    } else if (typeof x === 'number' || typeof x === 'boolean') c++;
+    else if (typeof x === 'string' && +x === +x) c++;
   }
   return c;
 }
-function p(v, refs, type) {
-  const vt = ty(v);
+const kv = (v) => { if (v === B) throw '#N/A'; return v; };
+function p(v, t, type) {
   let best = -1;
-  for (let i = 0; i < refs.length; i++) {
-    let cv;
-    try { cv = V(refs[i]); } catch (e) { continue; }
-    if (cv === B) continue;
-    if (ty(cv) !== vt) continue;
-    const c = k(v, cv);
-    if (type === 0) { if (c === 0) return i; }
-    else if (type === 1) { if (c < 0) break; best = i; }
-    else { if (c > 0) break; best = i; }
+  for (let r = t[1]; r <= t[3]; r++) {
+    const c = k(v, V(rs(t[0], r)));
+    if (type === 0) { if (c === 0) return r - t[1]; }
+    else { if (c < 0) break; best = r - t[1]; }
   }
-  return type === 0 ? -1 : best;
+  return best;
 }
-function u(a) {
-  if (a.length < 3 || a.length > 4) throw '#VALUE!';
-  const v = ev(a[0]);
-  if (iR(v)) throw '#VALUE!';
-  if (v === B) throw '#N/A';
+function u(n, a) {
   const t = a[1];
-  if (t.t !== 'r' && t.t !== 'g') throw '#VALUE!';
-  const col = Math.trunc(N(ev(a[2])));
-  let ap = true;
-  if (a.length === 4) ap = T(ev(a[3]));
-  const f = tI(t);
-  const w = f.c - f.a + 1;
-  if (col < 1) throw '#VALUE!';
-  if (col > w) throw '#REF!';
-  const fc = [];
-  for (let r = f.b; r <= f.d; r++) fc.push(rs(f.a, r));
-  const ix = p(v, fc, ap ? 1 : 0);
+  if (a[2] > t[2] - t[0] + 1) throw '#REF!';
+  const ix = p(kv(a[0]), t, a[3] === false ? 0 : 1);
   if (ix === -1) throw '#N/A';
-  return V(rs(f.a + col - 1, f.b + ix));
+  return V(rs(t[0] + a[2] - 1, t[1] + ix));
 }
-function x(a) {
-  if (a.length < 2 || a.length > 3) throw '#VALUE!';
+function x(n, a) {
   const t = a[0];
-  if (t.t !== 'r' && t.t !== 'g') throw '#VALUE!';
-  const f = tI(t);
-  const hh = f.d - f.b + 1, w = f.c - f.a + 1;
-  let row, col;
-  if (a.length === 2) {
-    const n = Math.trunc(N(ev(a[1])));
-    if (hh === 1 && w > 1) { row = 1; col = n; } else { row = n; col = 1; }
-  } else {
-    row = Math.trunc(N(ev(a[1])));
-    col = Math.trunc(N(ev(a[2])));
-  }
+  const row = a[1], col = a[2] || 1;
   if (row < 1 || col < 1) throw '#VALUE!';
-  if (row > hh || col > w) throw '#REF!';
-  return V(rs(f.a + col - 1, f.b + row - 1));
+  if (row > t[3] - t[1] + 1 || col > t[2] - t[0] + 1) throw '#REF!';
+  return V(rs(t[0] + col - 1, t[1] + row - 1));
 }
-function m(a) {
-  if (a.length < 2 || a.length > 3) throw '#VALUE!';
-  const v = ev(a[0]);
-  if (iR(v)) throw '#VALUE!';
-  if (v === B) throw '#N/A';
+function m(n, a) {
+  const v = kv(a[0]);
   const t = a[1];
-  if (t.t !== 'r' && t.t !== 'g') throw '#VALUE!';
-  let type = 1;
-  if (a.length === 3) {
-    const tv = Math.trunc(N(ev(a[2])));
-    type = tv === 0 ? 0 : tv > 0 ? 1 : -1;
-  }
-  const f = tI(t);
-  const hh = f.d - f.b + 1, w = f.c - f.a + 1;
-  if (hh > 1 && w > 1) throw '#N/A';
-  const ix = p(v, cR(t), type);
+  const type = a[2] === 0 ? 0 : 1;
+  const ix = p(v, t, type);
   if (ix === -1) throw '#N/A';
   return ix + 1;
 }
-function w(a) {
-  if (a.length < 1) throw '#VALUE!';
+function w(n, a) {
   let o = '';
   for (const x of a) {
-    if (x.t === 'r' || x.t === 'g') {
-      for (const ref of cR(x)) o += S(V(ref));
-    } else {
-      const v = ev(x);
-      if (iR(v)) throw '#VALUE!';
-      o += S(v);
-    }
+    if (A(x)) {
+      for (const ref of rR(x)) o += S(V(ref));
+    } else o += S(x);
   }
   return o;
 }
 function z(name, a) {
-  if (a.length < 1 || a.length > 2) throw '#VALUE!';
-  const s = S(ev(a[0]));
-  let n = 1;
-  if (a.length === 2) n = Math.trunc(N(ev(a[1])));
-  if (n < 0) throw '#VALUE!';
-  if (name === 'LEFT') return s.slice(0, n);
-  if (n === 0) return '';
-  return s.slice(-n);
+  const s = S(a[0]);
+  const n = a[1] || 1;
+  return name === 'LEFT' ? s.slice(0, n) : s.slice(-n);
 }
-function L(a) {
-  if (a.length !== 1) throw '#VALUE!';
-  return S(ev(a[0])).length;
-}
-function d(a) {
-  if (a.length !== 3) throw '#VALUE!';
-  const y = Math.trunc(N(ev(a[0])));
-  const mo = Math.trunc(N(ev(a[1])));
-  const da = Math.trunc(N(ev(a[2])));
-  if (y < 1900 || y > 9999) throw '#NUM!';
-  const s = Math.round((Date.UTC(y, mo - 1, da) - E) / 86400000);
-  if (s < 61 || s > 2958465) throw '#NUM!';
+function d(n, a) {
+  const s = Date.UTC(a[0], a[1] - 1, a[2]) / 864e5 + 25569;
+  if (s < 61) throw '#NUM!';
   return s;
 }
 function Y2(name, a) {
-  if (a.length !== 1) throw '#VALUE!';
-  const s = Math.floor(N(ev(a[0])));
-  if (s < 61 || s > 2958465) throw '#NUM!';
-  const dt = new Date(E + s * 86400000);
-  if (name === 'YEAR') return dt.getUTCFullYear();
-  if (name === 'MONTH') return dt.getUTCMonth() + 1;
-  return dt.getUTCDate();
+  const dt = new Date((a[0] - 25569) * 864e5);
+  return name === 'YEAR' ? dt.getUTCFullYear() : name === 'MONTH' ? dt.getUTCMonth() + 1 : dt.getUTCDate();
 }
-function PC(content) {
-  if (content.startsWith('=')) return { a: P(K(content.slice(1))) };
-  if (content.startsWith("'")) return { v: content.slice(1) };
-  if (content === 'TRUE') return { v: true };
-  if (content === 'FALSE') return { v: false };
-  if (/^-?\d+(\.\d+)?$/.test(content)) return { v: parseFloat(content) };
-  return { v: content };
+function PC(c) {
+  if (c[0] === '=') return P(K(c.slice(1)));
+  if (c[0] === "'") return { v: c.slice(1) };
+  if (/^(TRUE|FALSE)$/.test(c)) return { v: c === 'TRUE' };
+  if (c !== '' && +c === +c) return { v: +c };
+  return { v: c };
 }
 function RI(id) {
-  const text = fs.readFileSync(I + '/' + id + '/workbook.txt', 'utf8');
+  const text = fs.readFileSync(`${I}/${id}/workbook.txt`, 'utf8');
   C = new Map(); M = new Map(); Y = new Set();
-  const order = [];
   for (const line of text.split('\n')) {
-    if (!line) continue;
-    const tab = line.indexOf('\t');
-    if (tab < 0) continue;
-    const ref = line.slice(0, tab);
-    const content = line.slice(tab + 1);
-    C.set(ref, PC(content));
-    if (content.startsWith('=')) order.push(ref);
+    const [ref, content] = line.split('\t');
+    if (ref) C.set(ref, PC(content));
   }
-  const lines = [];
-  for (const ref of order) {
+  let s = '';
+  for (const [ref, c] of C) {
+    if (typeof c !== 'string') continue;
     let out;
     try {
       const v = V(ref);
-      if (v === B) out = '0';
-      else if (typeof v === 'number') out = String(v);
-      else if (typeof v === 'string') out = JSON.stringify(v);
-      else if (typeof v === 'boolean') out = v ? 'TRUE' : 'FALSE';
-      else out = '0';
+      out = v === B ? '0' : typeof v === 'number' ? '' + v : typeof v === 'string' ? '"' + v + '"' : v ? 'TRUE' : 'FALSE';
     } catch (e) { out = e; }
-    lines.push(ref + '\t' + out);
+    s += ref + '\t' + out + '\n';
   }
-  const od = OD + '/' + id;
+  const od = `${OD}/${id}`;
   fs.mkdirSync(od, { recursive: true });
-  fs.writeFileSync(od + '/values.txt', lines.length ? lines.join('\n') + '\n' : '');
+  fs.writeFileSync(od + '/values.txt', s);
 }
-const ids = fs.readdirSync(I).filter((d) => { try { return fs.statSync(I + '/' + d).isDirectory(); } catch { return false; } }).sort();
-for (const id of ids) RI(id);
+for (const d of fs.readdirSync(I)) if (d[0] === 'i') RI(d);
